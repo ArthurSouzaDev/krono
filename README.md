@@ -18,10 +18,12 @@
   - **Cursor:** rastreamento em tempo real da janela `Cursor.exe` no Windows.
 - **Inspeção por sessão e por projeto:** clique em qualquer **sessão** (ou projeto) para ver exatamente **quanto cada agente gastou** (tokens, custo, participação percentual, composição de cache e modelos utilizados).
 - **Customização completa (salva em `%APPDATA%\krono\settings.json`):**
-  - Cor de acento (Signal Amber, Emerald, Electric Cyan, Crimson, Pure Chalk);
-  - Opacidade da janela (`75%` a `100%`);
-  - Moeda de exibição (`USD $` ou `BRL R$` com cotação editável);
-  - Intervalo de atualização (`3s`, `5s`, `15s`, `30s`);
+  - **Posição na tela:** modo **Flutuante** (arraste livre) ou **fixo em qualquer um dos 4 cantos** (respeitando a barra de tarefas do Windows, inclusive ao alternar para a Mini Barra);
+  - **Formato dos cantos:** **Arredondado** ou **Quadrado**;
+  - **Modo transparente:** toggle de transparência + slider de opacidade (`35%` a `100%`);
+  - **Cor de acento:** Signal Amber, Emerald, Electric Cyan, Crimson, Pure Chalk;
+  - **Moeda de exibição:** `USD $` ou `BRL R$` com cotação editável;
+  - **Intervalo de atualização:** `3s`, `5s`, `15s`, `30s`;
   - Ativar/desativar cada ferramenta e sobrescrever a pasta de logs local.
 
 ---

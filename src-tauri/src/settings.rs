@@ -13,6 +13,14 @@ pub struct ToolConfig {
     pub custom_path: Option<String>,
 }
 
+fn default_window_position() -> String {
+    "floating".to_string()
+}
+
+fn default_corner_style() -> String {
+    "rounded".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -21,6 +29,12 @@ pub struct AppSettings {
     pub currency: String,
     pub brl_rate: f64,
     pub refresh_interval_secs: u64,
+    #[serde(default = "default_window_position")]
+    pub window_position: String,
+    #[serde(default = "default_corner_style")]
+    pub corner_style: String,
+    #[serde(default)]
+    pub transparent_mode: bool,
     pub tools: Vec<ToolConfig>,
 }
 
@@ -32,6 +46,9 @@ impl Default for AppSettings {
             currency: "USD".to_string(),
             brl_rate: 5.80,
             refresh_interval_secs: 5,
+            window_position: default_window_position(),
+            corner_style: default_corner_style(),
+            transparent_mode: false,
             tools: default_tool_configs(),
         }
     }
@@ -75,12 +92,21 @@ pub fn default_tool_configs() -> Vec<ToolConfig> {
 impl AppSettings {
     /// Ensures newly added tools are always present even when loading older settings files.
     pub fn normalized(mut self) -> Self {
-        self.opacity = self.opacity.clamp(0.72, 1.0);
+        self.opacity = self.opacity.clamp(0.35, 1.0);
         if self.brl_rate <= 0.0 {
             self.brl_rate = 5.80;
         }
         if self.refresh_interval_secs < 2 {
             self.refresh_interval_secs = 2;
+        }
+        if !matches!(
+            self.window_position.as_str(),
+            "floating" | "top_left" | "top_right" | "bottom_left" | "bottom_right"
+        ) {
+            self.window_position = default_window_position();
+        }
+        if !matches!(self.corner_style.as_str(), "rounded" | "square") {
+            self.corner_style = default_corner_style();
         }
         for def in default_tool_configs() {
             if !self.tools.iter().any(|t| t.agent == def.agent) {

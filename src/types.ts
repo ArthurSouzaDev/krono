@@ -12,6 +12,15 @@ export type SortKey = "tokens" | "cost" | "time";
 
 export type CurrencyCode = "USD" | "BRL";
 
+export type WindowPosition =
+  | "floating"
+  | "top_left"
+  | "top_right"
+  | "bottom_left"
+  | "bottom_right";
+
+export type CornerStyle = "rounded" | "square";
+
 export interface TokenBreakdown {
   input: number;
   output: number;
@@ -109,6 +118,9 @@ export interface AppSettings {
   currency: CurrencyCode;
   brlRate: number;
   refreshIntervalSecs: number;
+  windowPosition: WindowPosition;
+  cornerStyle: CornerStyle;
+  transparentMode: boolean;
   tools: ToolConfig[];
 }
 

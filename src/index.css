@@ -2,6 +2,7 @@
 
 :root {
   --accent: #f59e0b;
+  --radius-shell: 12px;
 }
 
 @theme {

@@ -205,20 +205,24 @@ export default function App() {
     ...visibleAgents.map((a) => a.tokens.total)
   );
   const liveAgent = snapshot?.activeWindowAgent ?? null;
+  const isFloating = settings.windowPosition === "floating";
+  const dragAttr = isFloating ? { "data-tauri-drag-region": "" } : {};
+  const shellRadius = settings.cornerStyle === "square" ? "rounded-none" : "rounded-[12px]";
+  const glassClass = settings.transparentMode ? "backdrop-blur-md" : "";
 
   return (
     <div
       style={{
         backgroundColor: `rgba(11, 12, 14, ${settings.opacity})`,
       }}
-      className="flex h-full w-full flex-col overflow-hidden rounded-[10px] border border-white/[0.11] text-[#F2F4F7] shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]"
+      className={`flex h-full w-full flex-col overflow-hidden ${shellRadius} ${glassClass} border border-white/[0.11] text-[#F2F4F7] shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]`}
     >
-      {/* Draggable Titlebar */}
+      {/* Draggable Titlebar (locked when docked to a corner) */}
       <header
-        data-tauri-drag-region
+        {...dragAttr}
         className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.08] px-3.5"
       >
-        <div data-tauri-drag-region className="flex items-center gap-2.5">
+        <div {...dragAttr} className="flex items-center gap-2.5">
           <span className="relative flex h-2 w-2 items-center justify-center">
             {liveAgent && (
               <span
@@ -234,14 +238,14 @@ export default function App() {
             />
           </span>
           <span
-            data-tauri-drag-region
+            {...dragAttr}
             className="font-mono text-[12px] font-semibold tracking-[0.14em] text-[#F2F4F7]"
           >
             KRONO
           </span>
           {liveAgent && (
             <span
-              data-tauri-drag-region
+              {...dragAttr}
               className="rounded-[4px] px-1.5 py-0.5 font-mono text-[9.5px] font-medium"
               style={{
                 backgroundColor:

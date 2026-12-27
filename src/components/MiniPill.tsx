@@ -18,6 +18,10 @@ export function MiniPill({
   onExpand,
 }: MiniPillProps) {
   const isLive = Boolean(snapshot?.activeWindowAgent);
+  const isFloating = settings.windowPosition === "floating";
+  const dragAttr = isFloating ? { "data-tauri-drag-region": "" } : {};
+  const shellRadius = settings.cornerStyle === "square" ? "rounded-none" : "rounded-[12px]";
+  const glassClass = settings.transparentMode ? "backdrop-blur-md" : "";
   const tokens = snapshot ? formatTokens(snapshot.totals.tokens.total) : "--";
   const cost = snapshot
     ? formatCost(
@@ -30,14 +34,14 @@ export function MiniPill({
 
   return (
     <div
-      data-tauri-drag-region
+      {...dragAttr}
       style={{
         backgroundColor: `rgba(11, 12, 14, ${settings.opacity})`,
       }}
-      className="flex h-full w-full items-center justify-between rounded-[10px] border border-white/[0.11] px-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]"
+      className={`flex h-full w-full items-center justify-between ${shellRadius} ${glassClass} border border-white/[0.11] px-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]`}
     >
       <div
-        data-tauri-drag-region
+        {...dragAttr}
         className="flex items-center gap-2 border-r border-white/[0.08] pr-2"
       >
         <span className="relative flex h-2 w-2 items-center justify-center">
@@ -55,7 +59,7 @@ export function MiniPill({
           />
         </span>
         <span
-          data-tauri-drag-region
+          {...dragAttr}
           className="font-mono text-[11px] font-semibold tracking-[0.12em] text-[#F2F4F7]"
         >
           KRONO
@@ -63,15 +67,15 @@ export function MiniPill({
       </div>
 
       <div
-        data-tauri-drag-region
+        {...dragAttr}
         className="flex flex-1 items-center justify-evenly gap-2 px-2 font-mono text-[12px] tabular-nums"
       >
-        <span data-tauri-drag-region className="font-medium text-[#F2F4F7]">
+        <span {...dragAttr} className="font-medium text-[#F2F4F7]">
           {tokens}
         </span>
         <span className="text-white/15">/</span>
         <span
-          data-tauri-drag-region
+          {...dragAttr}
           className="font-medium"
           style={{ color: "var(--accent)" }}
         >
@@ -79,7 +83,7 @@ export function MiniPill({
         </span>
         <span className="text-white/15">/</span>
         <span
-          data-tauri-drag-region
+          {...dragAttr}
           className="flex items-center gap-1 text-[#8A93A2]"
         >
           <Timer size={12} weight="regular" className="text-[#5B6372]" />

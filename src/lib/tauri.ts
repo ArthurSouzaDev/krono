@@ -4,6 +4,7 @@ import type {
   PeriodKey,
   ToolConnectionStatus,
   UsageSnapshot,
+  WindowPosition,
 } from "../types";
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -12,6 +13,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   currency: "USD",
   brlRate: 5.8,
   refreshIntervalSecs: 5,
+  windowPosition: "floating",
+  cornerStyle: "rounded",
+  transparentMode: false,
   tools: [
     { agent: "claude_code", enabled: true, customPath: null },
     { agent: "antigravity", enabled: true, customPath: null },
@@ -70,6 +74,13 @@ export async function fetchToolConnections(): Promise<ToolConnectionStatus[]> {
 export async function setAlwaysOnTop(alwaysOnTop: boolean): Promise<void> {
   if (!isTauriRuntime()) return;
   await invoke("set_always_on_top", { alwaysOnTop });
+}
+
+export async function setWindowPosition(
+  position: WindowPosition
+): Promise<AppSettings | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<AppSettings>("set_window_position", { position });
 }
 
 export async function setCompactMode(compact: boolean): Promise<void> {

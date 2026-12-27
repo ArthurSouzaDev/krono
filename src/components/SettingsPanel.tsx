@@ -1,5 +1,6 @@
 import {
   ArrowCounterClockwise,
+  ArrowsOutCardinal,
   CaretLeft,
   CheckCircle,
   PlugsConnected,
@@ -11,8 +12,10 @@ import { useState } from "react";
 import type {
   AgentKind,
   AppSettings,
+  CornerStyle,
   CurrencyCode,
   ToolConnectionStatus,
+  WindowPosition,
 } from "../types";
 import { AgentIcon } from "./AgentIcon";
 
@@ -33,6 +36,13 @@ const ACCENT_PRESETS: { name: string; hex: string }[] = [
 ];
 
 const REFRESH_OPTIONS = [3, 5, 15, 30];
+
+const CORNER_OPTIONS: { key: WindowPosition; label: string }[] = [
+  { key: "top_left", label: "Sup. Esq." },
+  { key: "top_right", label: "Sup. Dir." },
+  { key: "bottom_left", label: "Inf. Esq." },
+  { key: "bottom_right", label: "Inf. Dir." },
+];
 
 export function SettingsPanel({
   settings,
@@ -265,8 +275,66 @@ export function SettingsPanel({
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Accent Color */}
+            {/* Window Position: Floating vs Fixed Corners */}
             <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-medium text-[#8A93A2]">
+                  Posição na tela
+                </label>
+                <span className="font-mono text-[10px] text-[#5B6372]">
+                  {settings.windowPosition === "floating"
+                    ? "arraste livre"
+                    : "fixo no canto"}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => patchSettings({ windowPosition: "floating" })}
+                className={`flex w-full items-center justify-center gap-1.5 rounded-[6px] border py-1.5 text-[11.5px] font-medium transition-colors active:scale-[0.98] ${
+                  settings.windowPosition === "floating"
+                    ? "border-transparent font-semibold text-[#0B0C0E]"
+                    : "border-white/[0.1] bg-[#121418] text-[#8A93A2] hover:text-[#F2F4F7]"
+                }`}
+                style={
+                  settings.windowPosition === "floating"
+                    ? { backgroundColor: "var(--accent)" }
+                    : undefined
+                }
+              >
+                <ArrowsOutCardinal size={13} weight="bold" />
+                <span>Flutuante (mover livremente)</span>
+              </button>
+
+              {/* Visual 2x2 monitor corner grid */}
+              <div className="grid grid-cols-2 gap-1.5 rounded-[6px] border border-white/[0.08] bg-[#0B0C0E]/70 p-1.5">
+                {CORNER_OPTIONS.map((c) => {
+                  const active = settings.windowPosition === c.key;
+                  return (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => patchSettings({ windowPosition: c.key })}
+                      className={`rounded-[5px] border py-1.5 font-mono text-[10.5px] transition-colors active:scale-[0.98] ${
+                        active
+                          ? "border-transparent font-semibold text-[#0B0C0E]"
+                          : "border-white/[0.08] bg-[#121418] text-[#8A93A2] hover:text-[#F2F4F7]"
+                      }`}
+                      style={
+                        active
+                          ? { backgroundColor: "var(--accent)" }
+                          : undefined
+                      }
+                    >
+                      {c.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Accent Color */}
+            <div className="space-y-2 border-t border-white/[0.08] pt-3.5">
               <label className="block text-[11px] font-medium text-[#8A93A2]">
                 Cor de acento
               </label>
@@ -293,28 +361,111 @@ export function SettingsPanel({
               </div>
             </div>
 
-            {/* Opacity */}
+            {/* Corner Style: Rounded vs Square */}
             <div className="space-y-2 border-t border-white/[0.08] pt-3.5">
-              <div className="flex items-center justify-between">
-                <label className="text-[11px] font-medium text-[#8A93A2]">
-                  Opacidade do HUD
-                </label>
-                <span className="font-mono text-[11px] tabular-nums text-[#F2F4F7]">
-                  {Math.round(settings.opacity * 100)}%
-                </span>
+              <label className="block text-[11px] font-medium text-[#8A93A2]">
+                Formato dos cantos
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    { key: "rounded", label: "Arredondado" },
+                    { key: "square", label: "Quadrado" },
+                  ] as { key: CornerStyle; label: string }[]
+                ).map((opt) => {
+                  const active = settings.cornerStyle === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => patchSettings({ cornerStyle: opt.key })}
+                      className={`border py-1.5 text-[11.5px] font-medium transition-colors active:scale-[0.98] ${
+                        opt.key === "rounded" ? "rounded-[8px]" : "rounded-none"
+                      } ${
+                        active
+                          ? "border-transparent font-semibold text-[#0B0C0E]"
+                          : "border-white/[0.1] bg-[#121418] text-[#8A93A2] hover:text-[#F2F4F7]"
+                      }`}
+                      style={
+                        active
+                          ? { backgroundColor: "var(--accent)" }
+                          : undefined
+                      }
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
-              <input
-                type="range"
-                min={75}
-                max={100}
-                step={1}
-                value={Math.round(settings.opacity * 100)}
-                onChange={(e) =>
-                  patchSettings({ opacity: Number(e.target.value) / 100 })
-                }
-                className="w-full cursor-pointer accent-[#F59E0B]"
-                style={{ accentColor: settings.accentColor }}
-              />
+            </div>
+
+            {/* Transparent Mode + Opacity */}
+            <div className="space-y-2.5 border-t border-white/[0.08] pt-3.5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="block text-[11px] font-medium text-[#8A93A2]">
+                    Modo transparente
+                  </span>
+                  <span className="block text-[10px] text-[#5B6372]">
+                    Fundo translúcido sobre outras janelas
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={settings.transparentMode}
+                  onClick={() => {
+                    const nextTransparent = !settings.transparentMode;
+                    patchSettings({
+                      transparentMode: nextTransparent,
+                      opacity: nextTransparent
+                        ? Math.min(settings.opacity, 0.68)
+                        : Math.max(settings.opacity, 0.96),
+                    });
+                  }}
+                  className="relative h-5 w-9 shrink-0 rounded-full transition-colors"
+                  style={{
+                    backgroundColor: settings.transparentMode
+                      ? "var(--accent)"
+                      : "rgba(255,255,255,0.12)",
+                  }}
+                >
+                  <span
+                    className={`block h-3.5 w-3.5 rounded-full bg-[#0B0C0E] transition-transform ${
+                      settings.transparentMode
+                        ? "translate-x-[18px]"
+                        : "translate-x-[3px]"
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[10.5px] text-[#8A93A2]">
+                    Opacidade do fundo
+                  </label>
+                  <span className="font-mono text-[11px] tabular-nums text-[#F2F4F7]">
+                    {Math.round(settings.opacity * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={35}
+                  max={100}
+                  step={1}
+                  value={Math.round(settings.opacity * 100)}
+                  onChange={(e) => {
+                    const nextOp = Number(e.target.value) / 100;
+                    patchSettings({
+                      opacity: nextOp,
+                      transparentMode: nextOp < 0.85,
+                    });
+                  }}
+                  className="w-full cursor-pointer"
+                  style={{ accentColor: settings.accentColor }}
+                />
+              </div>
             </div>
 
             {/* Currency */}
