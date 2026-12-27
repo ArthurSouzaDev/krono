@@ -1,13 +1,35 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { PeriodKey, UsageSnapshot } from "../types";
+import type {
+  AppSettings,
+  PeriodKey,
+  ToolConnectionStatus,
+  UsageSnapshot,
+} from "../types";
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  accentColor: "#F59E0B",
+  opacity: 0.96,
+  currency: "USD",
+  brlRate: 5.8,
+  refreshIntervalSecs: 5,
+  tools: [
+    { agent: "claude_code", enabled: true, customPath: null },
+    { agent: "antigravity", enabled: true, customPath: null },
+    { agent: "claude_desktop", enabled: true, customPath: null },
+    { agent: "codex_cli", enabled: true, customPath: null },
+    { agent: "gemini_cli", enabled: true, customPath: null },
+    { agent: "cursor", enabled: true, customPath: null },
+  ],
+};
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-export async function fetchUsageSnapshot(period: PeriodKey): Promise<UsageSnapshot> {
+export async function fetchUsageSnapshot(
+  period: PeriodKey
+): Promise<UsageSnapshot> {
   if (!isTauriRuntime()) {
-    // Graceful empty snapshot when previewing in a plain browser
     return {
       period,
       generatedAt: new Date().toISOString(),
@@ -18,44 +40,31 @@ export async function fetchUsageSnapshot(period: PeriodKey): Promise<UsageSnapsh
         sessions: 0,
         projectCount: 0,
       },
-      agents: [
-        {
-          agent: "claude_code",
-          label: "Claude Code",
-          trackingMode: "logs",
-          tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-          estimatedCostUsd: 0,
-          activeSeconds: 0,
-          sessions: 0,
-          isLive: false,
-        },
-        {
-          agent: "antigravity",
-          label: "Antigravity",
-          trackingMode: "logs",
-          tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-          estimatedCostUsd: 0,
-          activeSeconds: 0,
-          sessions: 0,
-          isLive: false,
-        },
-        {
-          agent: "claude_desktop",
-          label: "Claude Desktop",
-          trackingMode: "window",
-          tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-          estimatedCostUsd: 0,
-          activeSeconds: 0,
-          sessions: 0,
-          isLive: false,
-        },
-      ],
+      agents: [],
       projects: [],
+      sessions: [],
       activeWindowAgent: null,
     };
   }
 
   return invoke<UsageSnapshot>("get_usage_snapshot", { period });
+}
+
+export async function fetchSettings(): Promise<AppSettings> {
+  if (!isTauriRuntime()) return DEFAULT_SETTINGS;
+  return invoke<AppSettings>("get_settings");
+}
+
+export async function persistSettings(
+  newSettings: AppSettings
+): Promise<AppSettings> {
+  if (!isTauriRuntime()) return newSettings;
+  return invoke<AppSettings>("save_settings", { newSettings });
+}
+
+export async function fetchToolConnections(): Promise<ToolConnectionStatus[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<ToolConnectionStatus[]>("get_tool_connections");
 }
 
 export async function setAlwaysOnTop(alwaysOnTop: boolean): Promise<void> {
