@@ -40,6 +40,24 @@ pub fn rates_for_model(model: &str) -> ModelRates {
         };
     }
 
+    // OpenAI / Codex CLI family
+    if m.contains("o4-mini") || m.contains("gpt-4.1-mini") || m.contains("gpt-5-mini") {
+        return ModelRates {
+            input_per_m: 1.10,
+            output_per_m: 4.40,
+            cache_read_per_m: 0.275,
+            cache_write_per_m: 1.10,
+        };
+    }
+    if m.contains("codex") || m.contains("gpt-5") || m.contains("gpt-4.1") || m.contains("o3") {
+        return ModelRates {
+            input_per_m: 2.0,
+            output_per_m: 8.0,
+            cache_read_per_m: 0.50,
+            cache_write_per_m: 2.0,
+        };
+    }
+
     // Google Gemini / Antigravity family
     if m.contains("flash-lite") || m.contains("flash_lite") || m.contains("helium") {
         return ModelRates {

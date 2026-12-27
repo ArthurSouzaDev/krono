@@ -10,16 +10,12 @@ use crate::parsers::{compute_active_seconds, project_name_from_path};
 use crate::pricing::estimate_cost_usd;
 
 /// Scans `~/.gemini/antigravity/brain/<conversation-id>/.system_generated/logs/transcript.jsonl`.
-pub fn collect(cutoff: Option<DateTime<Utc>>) -> Vec<SessionRecord> {
-    let Some(home) = dirs::home_dir() else {
-        return Vec::new();
-    };
-    let brain_dir = home.join(".gemini").join("antigravity").join("brain");
+pub fn collect(brain_dir: &Path, cutoff: Option<DateTime<Utc>>) -> Vec<SessionRecord> {
     if !brain_dir.exists() {
         return Vec::new();
     }
 
-    let Ok(entries) = std::fs::read_dir(&brain_dir) else {
+    let Ok(entries) = std::fs::read_dir(brain_dir) else {
         return Vec::new();
     };
 
@@ -38,7 +34,6 @@ pub fn collect(cutoff: Option<DateTime<Utc>>) -> Vec<SessionRecord> {
             continue;
         }
 
-        // Fast skip using modified time
         if let Some(cut) = cutoff {
             if let Ok(meta) = std::fs::metadata(&transcript) {
                 if let Ok(modified) = meta.modified() {
@@ -79,7 +74,6 @@ fn parse_transcript(
             continue;
         };
 
-        // Try to infer workspace/project path from content when not yet found
         if detected_project.is_none() {
             if let Some(content) = val.get("content").and_then(|v| v.as_str()) {
                 detected_project = infer_project_from_text(content);
@@ -139,6 +133,7 @@ fn parse_transcript(
     }
 
     let active_seconds = compute_active_seconds(&mut timestamps);
+    let started_at = timestamps.first().copied();
     let last_active = timestamps.last().copied();
 
     let (project_name, project_path) = match detected_project {
@@ -152,12 +147,12 @@ fn parse_transcript(
         project_name,
         project_path,
         active_seconds,
+        started_at,
         last_active,
         model_calls,
     })
 }
 
-/// Heuristically extracts a project directory name from paths referenced in Antigravity transcripts.
 fn infer_project_from_text(text: &str) -> Option<(String, String)> {
     const MARKERS: [&str; 4] = [
         "Documents\\GitHub\\",
@@ -179,7 +174,10 @@ fn infer_project_from_text(text: &str) -> Option<(String, String)> {
                 })
                 .collect();
             if !seg.is_empty() && seg.len() <= 64 {
-                let prefix_start = text[..idx].rfind([' ', '"', '\'', '\n', '(']).map(|i| i + 1).unwrap_or(0);
+                let prefix_start = text[..idx]
+                    .rfind([' ', '"', '\'', '\n', '('])
+                    .map(|i| i + 1)
+                    .unwrap_or(0);
                 let full_path = format!("{}{}{}", &text[prefix_start..idx], marker, seg);
                 let clean = project_name_from_path(&seg);
                 return Some((clean, full_path));

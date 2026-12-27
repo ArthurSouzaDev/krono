@@ -11,19 +11,15 @@ use crate::models::{AgentKind, ModelCall, SessionRecord, TokenBreakdown};
 use crate::parsers::{compute_active_seconds, project_name_from_path};
 use crate::pricing::estimate_cost_usd;
 
-/// Scans `~/.claude/projects/**/*.jsonl` for Claude Code sessions.
-pub fn collect(cutoff: Option<DateTime<Utc>>) -> Vec<SessionRecord> {
-    let Some(home) = dirs::home_dir() else {
-        return Vec::new();
-    };
-    let projects_dir = home.join(".claude").join("projects");
+/// Scans `~/.claude/projects/**/*.jsonl` (or custom path) for Claude Code sessions.
+pub fn collect(projects_dir: &Path, cutoff: Option<DateTime<Utc>>) -> Vec<SessionRecord> {
     if !projects_dir.exists() {
         return Vec::new();
     }
 
     let mut results = Vec::new();
 
-    for entry in WalkDir::new(&projects_dir)
+    for entry in WalkDir::new(projects_dir)
         .max_depth(3)
         .into_iter()
         .filter_map(|e| e.ok())
@@ -36,7 +32,6 @@ pub fn collect(cutoff: Option<DateTime<Utc>>) -> Vec<SessionRecord> {
             continue;
         }
 
-        // Fast skip using file modified time when period filter is active
         if let Some(cut) = cutoff {
             if let Ok(meta) = entry.metadata() {
                 if let Ok(modified) = meta.modified() {
@@ -68,7 +63,6 @@ fn parse_session_file(path: &Path, cutoff: Option<DateTime<Utc>>) -> Option<Sess
     let mut cwd: Option<String> = None;
     let mut timestamps: Vec<DateTime<Utc>> = Vec::new();
 
-    // Deduplicate streaming assistant events by message.id (keeping highest token count).
     struct MsgUsage {
         model: String,
         tokens: TokenBreakdown,
@@ -182,6 +176,7 @@ fn parse_session_file(path: &Path, cutoff: Option<DateTime<Utc>>) -> Option<Sess
     }
 
     let active_seconds = compute_active_seconds(&mut timestamps);
+    let started_at = timestamps.first().copied();
     let last_active = timestamps.last().copied();
 
     let project_name = match &cwd {
@@ -207,6 +202,7 @@ fn parse_session_file(path: &Path, cutoff: Option<DateTime<Utc>>) -> Option<Sess
         project_name,
         project_path: cwd,
         active_seconds,
+        started_at,
         last_active,
         model_calls,
     })
@@ -217,7 +213,6 @@ fn infer_name_from_claude_folder(path: &Path) -> String {
         .and_then(|p| p.file_name())
         .and_then(|n| n.to_str())
         .map(|folder| {
-            // Claude encodes paths like `C--Users-Artzin-Documents-GitHub-krono`
             if let Some(pos) = folder.rfind("-GitHub-") {
                 return folder[pos + 8..].to_string();
             }

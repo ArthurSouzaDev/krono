@@ -14,8 +14,8 @@
       {
         "label": "main",
         "title": "Krono",
-        "width": 392,
-        "height": 540,
+        "width": 404,
+        "height": 560,
         "minWidth": 320,
         "minHeight": 50,
         "resizable": false,

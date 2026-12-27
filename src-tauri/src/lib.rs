@@ -1,6 +1,7 @@
 mod models;
 mod parsers;
 mod pricing;
+mod settings;
 
 use std::sync::Mutex;
 
@@ -10,15 +11,53 @@ use tauri::{LogicalSize, Manager, Size, State};
 
 use crate::models::UsageSnapshot;
 use crate::parsers::claude_desktop::DesktopTracker;
+use crate::settings::{AppSettings, ToolConnectionStatus};
 
 struct AppState {
     tracker: DesktopTracker,
+    settings: Mutex<AppSettings>,
     compact: Mutex<bool>,
 }
 
 #[tauri::command]
 fn get_usage_snapshot(period: String, state: State<'_, AppState>) -> UsageSnapshot {
-    parsers::build_usage_snapshot(&period, &state.tracker)
+    let settings = state
+        .settings
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    parsers::build_usage_snapshot(&period, &state.tracker, &settings)
+}
+
+#[tauri::command]
+fn get_settings(state: State<'_, AppState>) -> AppSettings {
+    state
+        .settings
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+fn save_settings(
+    new_settings: AppSettings,
+    state: State<'_, AppState>,
+) -> Result<AppSettings, String> {
+    let saved = settings::save_settings(new_settings)?;
+    if let Ok(mut guard) = state.settings.lock() {
+        *guard = saved.clone();
+    }
+    Ok(saved)
+}
+
+#[tauri::command]
+fn get_tool_connections(state: State<'_, AppState>) -> Vec<ToolConnectionStatus> {
+    let settings = state
+        .settings
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    settings::inspect_tool_connections(&settings)
 }
 
 #[tauri::command]
@@ -38,9 +77,9 @@ fn set_compact_mode(
         *guard = compact;
     }
     let size = if compact {
-        Size::Logical(LogicalSize::new(340.0, 52.0))
+        Size::Logical(LogicalSize::new(348.0, 52.0))
     } else {
-        Size::Logical(LogicalSize::new(392.0, 540.0))
+        Size::Logical(LogicalSize::new(404.0, 560.0))
     };
     window.set_size(size).map_err(|e| e.to_string())
 }
@@ -53,15 +92,18 @@ fn hide_to_tray(window: tauri::Window) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let tracker = DesktopTracker::new();
+    let loaded_settings = settings::load_settings();
 
     tauri::Builder::default()
         .manage(AppState {
             tracker,
+            settings: Mutex::new(loaded_settings),
             compact: Mutex::new(false),
         })
         .setup(|app| {
             let show_item = MenuItem::with_id(app, "show", "Mostrar Krono", true, None::<&str>)?;
-            let hide_item = MenuItem::with_id(app, "hide", "Ocultar na bandeja", true, None::<&str>)?;
+            let hide_item =
+                MenuItem::with_id(app, "hide", "Ocultar na bandeja", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_item, &hide_item, &quit_item])?;
 
@@ -113,6 +155,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_usage_snapshot,
+            get_settings,
+            save_settings,
+            get_tool_connections,
             set_always_on_top,
             set_compact_mode,
             hide_to_tray
