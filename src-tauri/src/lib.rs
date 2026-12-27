@@ -200,7 +200,7 @@ pub fn run() {
             if initial_pos != "floating" {
                 if let Some(win) = app.get_webview_window("main") {
                     let _ = snap_window_to_corner(
-                        win.as_ref().window(),
+                        &win.as_ref().window(),
                         &initial_pos,
                         EXPANDED_WIDTH,
                         EXPANDED_HEIGHT,
