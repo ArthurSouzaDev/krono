@@ -51,12 +51,14 @@ fn snap_window_to_corner(
     let win_h = (logical_height * scale).round() as i32;
 
     let left_x = work.position.x + margin;
+    let center_x = work.position.x + (work.size.width as i32 - win_w) / 2;
     let right_x = work.position.x + work.size.width as i32 - win_w - margin;
     let top_y = work.position.y + margin;
     let bottom_y = work.position.y + work.size.height as i32 - win_h - margin;
 
     let (x, y) = match position {
         "top_left" => (left_x, top_y),
+        "top_center" => (center_x, top_y),
         "top_right" => (right_x, top_y),
         "bottom_left" => (left_x, bottom_y),
         "bottom_right" => (right_x, bottom_y),

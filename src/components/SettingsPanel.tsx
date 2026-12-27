@@ -37,9 +37,13 @@ const ACCENT_PRESETS: { name: string; hex: string }[] = [
 
 const REFRESH_OPTIONS = [3, 5, 15, 30];
 
-const CORNER_OPTIONS: { key: WindowPosition; label: string }[] = [
+const TOP_DOCK_OPTIONS: { key: WindowPosition; label: string }[] = [
   { key: "top_left", label: "Sup. Esq." },
+  { key: "top_center", label: "Sup. Centro" },
   { key: "top_right", label: "Sup. Dir." },
+];
+
+const BOTTOM_DOCK_OPTIONS: { key: WindowPosition; label: string }[] = [
   { key: "bottom_left", label: "Inf. Esq." },
   { key: "bottom_right", label: "Inf. Dir." },
 ];
@@ -284,7 +288,7 @@ export function SettingsPanel({
                 <span className="font-mono text-[10px] text-[#5B6372]">
                   {settings.windowPosition === "floating"
                     ? "arraste livre"
-                    : "fixo no canto"}
+                    : "fixo na tela"}
                 </span>
               </div>
 
@@ -306,30 +310,56 @@ export function SettingsPanel({
                 <span>Flutuante (mover livremente)</span>
               </button>
 
-              {/* Visual 2x2 monitor corner grid */}
-              <div className="grid grid-cols-2 gap-1.5 rounded-[6px] border border-white/[0.08] bg-[#0B0C0E]/70 p-1.5">
-                {CORNER_OPTIONS.map((c) => {
-                  const active = settings.windowPosition === c.key;
-                  return (
-                    <button
-                      key={c.key}
-                      type="button"
-                      onClick={() => patchSettings({ windowPosition: c.key })}
-                      className={`rounded-[5px] border py-1.5 font-mono text-[10.5px] transition-colors active:scale-[0.98] ${
-                        active
-                          ? "border-transparent font-semibold text-[#0B0C0E]"
-                          : "border-white/[0.08] bg-[#121418] text-[#8A93A2] hover:text-[#F2F4F7]"
-                      }`}
-                      style={
-                        active
-                          ? { backgroundColor: "var(--accent)" }
-                          : undefined
-                      }
-                    >
-                      {c.label}
-                    </button>
-                  );
-                })}
+              {/* Visual monitor dock grid: top 3 + bottom 2 */}
+              <div className="space-y-1.5 rounded-[6px] border border-white/[0.08] bg-[#0B0C0E]/70 p-1.5">
+                <div className="grid grid-cols-3 gap-1.5">
+                  {TOP_DOCK_OPTIONS.map((c) => {
+                    const active = settings.windowPosition === c.key;
+                    return (
+                      <button
+                        key={c.key}
+                        type="button"
+                        onClick={() => patchSettings({ windowPosition: c.key })}
+                        className={`rounded-[5px] border py-1.5 font-mono text-[10px] transition-colors active:scale-[0.98] ${
+                          active
+                            ? "border-transparent font-semibold text-[#0B0C0E]"
+                            : "border-white/[0.08] bg-[#121418] text-[#8A93A2] hover:text-[#F2F4F7]"
+                        }`}
+                        style={
+                          active
+                            ? { backgroundColor: "var(--accent)" }
+                            : undefined
+                        }
+                      >
+                        {c.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {BOTTOM_DOCK_OPTIONS.map((c) => {
+                    const active = settings.windowPosition === c.key;
+                    return (
+                      <button
+                        key={c.key}
+                        type="button"
+                        onClick={() => patchSettings({ windowPosition: c.key })}
+                        className={`rounded-[5px] border py-1.5 font-mono text-[10px] transition-colors active:scale-[0.98] ${
+                          active
+                            ? "border-transparent font-semibold text-[#0B0C0E]"
+                            : "border-white/[0.08] bg-[#121418] text-[#8A93A2] hover:text-[#F2F4F7]"
+                        }`}
+                        style={
+                          active
+                            ? { backgroundColor: "var(--accent)" }
+                            : undefined
+                        }
+                      >
+                        {c.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 

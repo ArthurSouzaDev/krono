@@ -101,7 +101,7 @@ impl AppSettings {
         }
         if !matches!(
             self.window_position.as_str(),
-            "floating" | "top_left" | "top_right" | "bottom_left" | "bottom_right"
+            "floating" | "top_left" | "top_center" | "top_right" | "bottom_left" | "bottom_right"
         ) {
             self.window_position = default_window_position();
         }

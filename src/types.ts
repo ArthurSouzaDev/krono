@@ -15,6 +15,7 @@ export type CurrencyCode = "USD" | "BRL";
 export type WindowPosition =
   | "floating"
   | "top_left"
+  | "top_center"
   | "top_right"
   | "bottom_left"
   | "bottom_right";
