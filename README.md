@@ -18,6 +18,7 @@
   - **Cursor:** rastreamento em tempo real da janela `Cursor.exe` no Windows.
 - **Inspeção por sessão e por projeto:** clique em qualquer **sessão** (ou projeto) para ver exatamente **quanto cada agente gastou** (tokens, custo, participação percentual, composição de cache e modelos utilizados).
 - **Customização completa (salva em `%APPDATA%\krono\settings.json`):**
+  - **Multi-monitor:** detecção automática de monitores com mapa espacial proporcional, resolução, escala DPI (`%`), posição relativa (`Principal`, `Esquerda`, `Direita`, `Acima`, `Abaixo`) e fallback seguro caso um monitor seja desconectado;
   - **Posição na tela:** modo **Flutuante** (arraste livre) ou **fixo** no **Centro Superior** ou em qualquer um dos **4 cantos** (respeitando a barra de tarefas do Windows, inclusive ao alternar para a Mini Barra);
   - **Formato dos cantos:** **Arredondado** ou **Quadrado**;
   - **Modo transparente:** toggle de transparência + slider de opacidade (`35%` a `100%`);

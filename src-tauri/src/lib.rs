@@ -7,9 +7,9 @@ use std::sync::Mutex;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{LogicalSize, Manager, PhysicalPosition, Position, Size, State};
+use tauri::{LogicalSize, Manager, Monitor, PhysicalPosition, Position, Size, State};
 
-use crate::models::UsageSnapshot;
+use crate::models::{MonitorInfo, UsageSnapshot};
 use crate::parsers::claude_desktop::DesktopTracker;
 use crate::settings::{AppSettings, ToolConnectionStatus};
 
@@ -25,22 +25,63 @@ struct AppState {
     compact: Mutex<bool>,
 }
 
-fn snap_window_to_corner(
+fn monitor_id(mon: &Monitor, fallback_idx: usize) -> String {
+    let raw = mon
+        .name()
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| format!("display-{}", fallback_idx));
+    let pos = mon.position();
+    format!("{}@{},{}", raw, pos.x, pos.y)
+}
+
+fn clean_monitor_name(raw: Option<&String>, index: usize) -> String {
+    match raw {
+        Some(n) if !n.trim().is_empty() => {
+            let cleaned = n.trim().trim_start_matches("\\\\.\\");
+            if cleaned.is_empty() {
+                format!("Monitor {}", index)
+            } else {
+                format!("Monitor {} ({})", index, cleaned)
+            }
+        }
+        _ => format!("Monitor {}", index),
+    }
+}
+
+fn resolve_target_monitor(
+    window: &tauri::Window,
+    target_monitor: Option<&str>,
+) -> Option<Monitor> {
+    if let Some(target_id) = target_monitor {
+        if let Ok(monitors) = window.available_monitors() {
+            for (idx, mon) in monitors.into_iter().enumerate() {
+                if monitor_id(&mon, idx) == target_id {
+                    return Some(mon);
+                }
+            }
+        }
+    }
+
+    window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten())
+}
+
+fn apply_window_placement(
     window: &tauri::Window,
     position: &str,
+    target_monitor: Option<&str>,
     logical_width: f64,
     logical_height: f64,
+    center_if_floating: bool,
 ) -> Result<(), String> {
-    if position == "floating" {
+    if position == "floating" && !center_if_floating {
         return Ok(());
     }
 
-    let monitor = window
-        .current_monitor()
-        .map_err(|e| e.to_string())?
-        .or_else(|| window.primary_monitor().ok().flatten());
-
-    let Some(mon) = monitor else {
+    let Some(mon) = resolve_target_monitor(window, target_monitor) else {
         return Ok(());
     };
 
@@ -54,6 +95,7 @@ fn snap_window_to_corner(
     let center_x = work.position.x + (work.size.width as i32 - win_w) / 2;
     let right_x = work.position.x + work.size.width as i32 - win_w - margin;
     let top_y = work.position.y + margin;
+    let center_y = work.position.y + (work.size.height as i32 - win_h) / 2;
     let bottom_y = work.position.y + work.size.height as i32 - win_h - margin;
 
     let (x, y) = match position {
@@ -62,12 +104,82 @@ fn snap_window_to_corner(
         "top_right" => (right_x, top_y),
         "bottom_left" => (left_x, bottom_y),
         "bottom_right" => (right_x, bottom_y),
+        "floating" => (center_x, center_y),
         _ => return Ok(()),
     };
 
     window
         .set_position(Position::Physical(PhysicalPosition::new(x, y)))
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    // Re-apply logical size so moving across different DPI monitors keeps crisp dimensions.
+    let _ = window.set_size(Size::Logical(LogicalSize::new(
+        logical_width,
+        logical_height,
+    )));
+    Ok(())
+}
+
+#[tauri::command]
+fn list_monitors(window: tauri::Window) -> Vec<MonitorInfo> {
+    let primary = window.primary_monitor().ok().flatten();
+    let primary_pos = primary.as_ref().map(|m| *m.position());
+    let primary_id = primary.as_ref().map(|m| monitor_id(m, 0));
+
+    let Ok(mut monitors) = window.available_monitors() else {
+        return Vec::new();
+    };
+
+    // Sort left-to-right, then top-to-bottom so Monitor 1, 2, ... matches physical desk layout.
+    monitors.sort_by(|a, b| {
+        a.position()
+            .x
+            .cmp(&b.position().x)
+            .then_with(|| a.position().y.cmp(&b.position().y))
+    });
+
+    monitors
+        .iter()
+        .enumerate()
+        .map(|(idx, mon)| {
+            let id = monitor_id(mon, idx);
+            let pos = mon.position();
+            let size = mon.size();
+            let is_primary = primary_id.as_deref() == Some(id.as_str());
+
+            let position_label = if is_primary {
+                "Principal".to_string()
+            } else if let Some(ppos) = primary_pos {
+                let dx = pos.x - ppos.x;
+                let dy = pos.y - ppos.y;
+                if dx.abs() >= dy.abs() {
+                    if dx < 0 {
+                        "Esquerda".to_string()
+                    } else {
+                        "Direita".to_string()
+                    }
+                } else if dy < 0 {
+                    "Acima".to_string()
+                } else {
+                    "Abaixo".to_string()
+                }
+            } else {
+                "Secundário".to_string()
+            };
+
+            MonitorInfo {
+                id,
+                index: idx + 1,
+                name: clean_monitor_name(mon.name(), idx + 1),
+                is_primary,
+                width: size.width,
+                height: size.height,
+                scale_pct: (mon.scale_factor() * 100.0).round() as u32,
+                x: pos.x,
+                y: pos.y,
+                position_label,
+            }
+        })
+        .collect()
 }
 
 #[tauri::command]
@@ -95,17 +207,32 @@ fn save_settings(
     new_settings: AppSettings,
     state: State<'_, AppState>,
 ) -> Result<AppSettings, String> {
+    let prev_monitor = state
+        .settings
+        .lock()
+        .ok()
+        .and_then(|g| g.target_monitor.clone());
+
     let saved = settings::save_settings(new_settings)?;
     if let Ok(mut guard) = state.settings.lock() {
         *guard = saved.clone();
     }
+
+    let monitor_changed = prev_monitor != saved.target_monitor;
     let is_compact = state.compact.lock().map(|g| *g).unwrap_or(false);
     let (w, h) = if is_compact {
         (COMPACT_WIDTH, COMPACT_HEIGHT)
     } else {
         (EXPANDED_WIDTH, EXPANDED_HEIGHT)
     };
-    let _ = snap_window_to_corner(&window, &saved.window_position, w, h);
+    let _ = apply_window_placement(
+        &window,
+        &saved.window_position,
+        saved.target_monitor.as_deref(),
+        w,
+        h,
+        monitor_changed,
+    );
     Ok(saved)
 }
 
@@ -132,7 +259,14 @@ fn set_window_position(
     } else {
         (EXPANDED_WIDTH, EXPANDED_HEIGHT)
     };
-    snap_window_to_corner(&window, &saved.window_position, w, h)?;
+    apply_window_placement(
+        &window,
+        &saved.window_position,
+        saved.target_monitor.as_deref(),
+        w,
+        h,
+        false,
+    )?;
     Ok(saved)
 }
 
@@ -171,12 +305,12 @@ fn set_compact_mode(
         .set_size(Size::Logical(LogicalSize::new(w, h)))
         .map_err(|e| e.to_string())?;
 
-    let pos = state
+    let (pos, mon) = state
         .settings
         .lock()
-        .map(|g| g.window_position.clone())
-        .unwrap_or_else(|_| "floating".to_string());
-    let _ = snap_window_to_corner(&window, &pos, w, h);
+        .map(|g| (g.window_position.clone(), g.target_monitor.clone()))
+        .unwrap_or_else(|_| ("floating".to_string(), None));
+    let _ = apply_window_placement(&window, &pos, mon.as_deref(), w, h, false);
     Ok(())
 }
 
@@ -190,6 +324,7 @@ pub fn run() {
     let tracker = DesktopTracker::new();
     let loaded_settings = settings::load_settings();
     let initial_pos = loaded_settings.window_position.clone();
+    let initial_monitor = loaded_settings.target_monitor.clone();
 
     tauri::Builder::default()
         .manage(AppState {
@@ -198,14 +333,15 @@ pub fn run() {
             compact: Mutex::new(false),
         })
         .setup(move |app| {
-            // Apply saved corner docking on startup if configured
-            if initial_pos != "floating" {
+            if initial_pos != "floating" || initial_monitor.is_some() {
                 if let Some(win) = app.get_webview_window("main") {
-                    let _ = snap_window_to_corner(
+                    let _ = apply_window_placement(
                         &win.as_ref().window(),
                         &initial_pos,
+                        initial_monitor.as_deref(),
                         EXPANDED_WIDTH,
                         EXPANDED_HEIGHT,
+                        initial_monitor.is_some(),
                     );
                 }
             }
@@ -263,6 +399,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            list_monitors,
             get_usage_snapshot,
             get_settings,
             save_settings,

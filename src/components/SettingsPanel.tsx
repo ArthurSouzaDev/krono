@@ -1,19 +1,22 @@
 import {
+  ArrowClockwise,
   ArrowCounterClockwise,
   ArrowsOutCardinal,
   CaretLeft,
   CheckCircle,
+  Monitor as MonitorIcon,
   PlugsConnected,
   SlidersHorizontal,
   WarningCircle,
 } from "@phosphor-icons/react";
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type {
   AgentKind,
   AppSettings,
   CornerStyle,
   CurrencyCode,
+  MonitorInfo,
   ToolConnectionStatus,
   WindowPosition,
 } from "../types";
@@ -22,8 +25,10 @@ import { AgentIcon } from "./AgentIcon";
 interface SettingsPanelProps {
   settings: AppSettings;
   connections: ToolConnectionStatus[];
+  monitors: MonitorInfo[];
   onUpdate: (next: AppSettings) => Promise<void>;
   onRefreshConnections: () => Promise<void>;
+  onRefreshMonitors: () => Promise<void>;
   onBack: () => void;
 }
 
@@ -51,14 +56,38 @@ const BOTTOM_DOCK_OPTIONS: { key: WindowPosition; label: string }[] = [
 export function SettingsPanel({
   settings,
   connections,
+  monitors,
   onUpdate,
   onRefreshConnections,
+  onRefreshMonitors,
   onBack,
 }: SettingsPanelProps) {
   const [tab, setTab] = useState<"connections" | "appearance">("connections");
   const [editingPath, setEditingPath] = useState<AgentKind | null>(null);
   const [pathDraft, setPathDraft] = useState("");
   const [saving, setSaving] = useState(false);
+  const [detectingMonitors, setDetectingMonitors] = useState(false);
+
+  // Normalized bounding box for the visual multi-monitor map
+  const monitorMapBounds = useMemo(() => {
+    if (monitors.length === 0) return null;
+    const minX = Math.min(...monitors.map((m) => m.x));
+    const minY = Math.min(...monitors.map((m) => m.y));
+    const maxX = Math.max(...monitors.map((m) => m.x + m.width));
+    const maxY = Math.max(...monitors.map((m) => m.y + m.height));
+    const spanW = Math.max(1, maxX - minX);
+    const spanH = Math.max(1, maxY - minY);
+    return { minX, minY, spanW, spanH };
+  }, [monitors]);
+
+  const handleDetectMonitors = async () => {
+    setDetectingMonitors(true);
+    try {
+      await onRefreshMonitors();
+    } finally {
+      setDetectingMonitors(false);
+    }
+  };
 
   const patchSettings = async (patch: Partial<AppSettings>) => {
     setSaving(true);
@@ -279,8 +308,156 @@ export function SettingsPanel({
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Window Position: Floating vs Fixed Corners */}
+            {/* Monitor Detection & Selection */}
             <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-1.5 text-[11px] font-medium text-[#8A93A2]">
+                  <MonitorIcon size={13} />
+                  <span>
+                    Monitor ({monitors.length}{" "}
+                    {monitors.length === 1 ? "detectado" : "detectados"})
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  onClick={handleDetectMonitors}
+                  className="flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 font-mono text-[10px] text-[#8A93A2] transition-colors hover:bg-white/[0.06] hover:text-[#F2F4F7]"
+                >
+                  <ArrowClockwise
+                    size={11}
+                    className={detectingMonitors ? "animate-spin" : ""}
+                  />
+                  <span>Detectar</span>
+                </button>
+              </div>
+
+              {/* Visual proportional multi-monitor spatial map (when 2+ monitors) */}
+              {monitors.length > 1 && monitorMapBounds && (
+                <div className="relative h-20 w-full overflow-hidden rounded-[6px] border border-white/[0.08] bg-[#0B0C0E]/80 p-2">
+                  <div className="relative h-full w-full">
+                    {monitors.map((m) => {
+                      const leftPct =
+                        ((m.x - monitorMapBounds.minX) /
+                          monitorMapBounds.spanW) *
+                        100;
+                      const topPct =
+                        ((m.y - monitorMapBounds.minY) /
+                          monitorMapBounds.spanH) *
+                        100;
+                      const widthPct = (m.width / monitorMapBounds.spanW) * 100;
+                      const heightPct =
+                        (m.height / monitorMapBounds.spanH) * 100;
+                      const selected = settings.targetMonitor === m.id;
+
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          title={`${m.name} · ${m.width}×${m.height} · ${m.scalePct}%`}
+                          onClick={() => patchSettings({ targetMonitor: m.id })}
+                          style={{
+                            left: `${leftPct}%`,
+                            top: `${topPct}%`,
+                            width: `calc(${widthPct}% - 3px)`,
+                            height: `calc(${heightPct}% - 3px)`,
+                            borderColor: selected
+                              ? "var(--accent)"
+                              : "rgba(255,255,255,0.16)",
+                            backgroundColor: selected
+                              ? "color-mix(in srgb, var(--accent) 20%, transparent)"
+                              : "rgba(18, 20, 24, 0.9)",
+                          }}
+                          className="absolute flex flex-col items-center justify-center rounded-[4px] border font-mono transition-colors hover:border-white/40"
+                        >
+                          <span
+                            className="text-[11px] font-semibold"
+                            style={{
+                              color: selected ? "var(--accent)" : "#F2F4F7",
+                            }}
+                          >
+                            {m.index}
+                          </span>
+                          <span className="text-[8.5px] text-[#8A93A2]">
+                            {m.positionLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Monitor selector list with details (resolution, DPI, primary) */}
+              <div className="space-y-1">
+                {monitors.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => patchSettings({ targetMonitor: null })}
+                    className={`flex w-full items-center justify-between rounded-[6px] border px-2.5 py-1.5 text-left transition-colors ${
+                      settings.targetMonitor === null
+                        ? "border-transparent font-semibold text-[#0B0C0E]"
+                        : "border-white/[0.08] bg-[#121418] text-[#8A93A2] hover:text-[#F2F4F7]"
+                    }`}
+                    style={
+                      settings.targetMonitor === null
+                        ? { backgroundColor: "var(--accent)" }
+                        : undefined
+                    }
+                  >
+                    <span className="text-[11px]">Automático (monitor atual)</span>
+                    <span className="font-mono text-[9.5px] opacity-80">auto</span>
+                  </button>
+                )}
+
+                {monitors.map((m) => {
+                  const selected = settings.targetMonitor === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => patchSettings({ targetMonitor: m.id })}
+                      className={`flex w-full items-center justify-between rounded-[6px] border px-2.5 py-1.5 text-left transition-colors ${
+                        selected
+                          ? "border-transparent text-[#0B0C0E]"
+                          : "border-white/[0.08] bg-[#121418] text-[#F2F4F7] hover:bg-[#181B21]"
+                      }`}
+                      style={
+                        selected
+                          ? { backgroundColor: "var(--accent)" }
+                          : undefined
+                      }
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-[11.5px] font-medium">
+                            {m.name}
+                          </span>
+                          <span
+                            className={`rounded-[3px] px-1 font-mono text-[9px] ${
+                              selected
+                                ? "bg-[#0B0C0E]/20 text-[#0B0C0E]"
+                                : "border border-white/[0.1] text-[#8A93A2]"
+                            }`}
+                          >
+                            {m.positionLabel}
+                          </span>
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 font-mono text-[10px] tabular-nums ${
+                          selected ? "text-[#0B0C0E]/85" : "text-[#8A93A2]"
+                        }`}
+                      >
+                        {m.width}×{m.height} · {m.scalePct}%
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Window Position: Floating vs Fixed Corners */}
+            <div className="space-y-2 border-t border-white/[0.08] pt-3.5">
               <div className="flex items-center justify-between">
                 <label className="text-[11px] font-medium text-[#8A93A2]">
                   Posição na tela

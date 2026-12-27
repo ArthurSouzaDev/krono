@@ -25,6 +25,7 @@ import {
 } from "./lib/format";
 import {
   DEFAULT_SETTINGS,
+  fetchMonitors,
   fetchSettings,
   fetchToolConnections,
   fetchUsageSnapshot,
@@ -35,6 +36,7 @@ import {
 } from "./lib/tauri";
 import type {
   AppSettings,
+  MonitorInfo,
   PeriodKey,
   ProjectStats,
   SessionSummary,
@@ -65,6 +67,7 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<UsageSnapshot | null>(null);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [connections, setConnections] = useState<ToolConnectionStatus[]>([]);
+  const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [pinned, setPinned] = useState(true);
@@ -96,12 +99,22 @@ export default function App() {
     }
   }, []);
 
+  const loadMonitors = useCallback(async () => {
+    try {
+      const list = await fetchMonitors();
+      setMonitors(list);
+    } catch (err) {
+      console.error("Failed to list monitors:", err);
+    }
+  }, []);
+
   useEffect(() => {
     fetchSettings()
       .then(setSettings)
       .catch(() => {});
     loadConnections();
-  }, [loadConnections]);
+    loadMonitors();
+  }, [loadConnections, loadMonitors]);
 
   const loadSnapshot = useCallback(
     async (silent = false) => {
@@ -277,7 +290,10 @@ export default function App() {
             onClick={() => {
               const next = !showSettings;
               setShowSettings(next);
-              if (next) loadConnections();
+              if (next) {
+                loadConnections();
+                loadMonitors();
+              }
             }}
             title="Configurações e conexões de IA"
             className="flex h-7 w-7 items-center justify-center rounded-[6px] transition-colors hover:bg-white/[0.06] active:scale-[0.95]"
@@ -372,8 +388,10 @@ export default function App() {
           <SettingsPanel
             settings={settings}
             connections={connections}
+            monitors={monitors}
             onUpdate={handleUpdateSettings}
             onRefreshConnections={loadConnections}
+            onRefreshMonitors={loadMonitors}
             onBack={() => setShowSettings(false)}
           />
         ) : selectedSession ? (

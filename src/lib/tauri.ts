@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppSettings,
+  MonitorInfo,
   PeriodKey,
   ToolConnectionStatus,
   UsageSnapshot,
@@ -16,6 +17,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   windowPosition: "floating",
   cornerStyle: "rounded",
   transparentMode: false,
+  targetMonitor: null,
   tools: [
     { agent: "claude_code", enabled: true, customPath: null },
     { agent: "antigravity", enabled: true, customPath: null },
@@ -69,6 +71,11 @@ export async function persistSettings(
 export async function fetchToolConnections(): Promise<ToolConnectionStatus[]> {
   if (!isTauriRuntime()) return [];
   return invoke<ToolConnectionStatus[]>("get_tool_connections");
+}
+
+export async function fetchMonitors(): Promise<MonitorInfo[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<MonitorInfo[]>("list_monitors");
 }
 
 export async function setAlwaysOnTop(alwaysOnTop: boolean): Promise<void> {

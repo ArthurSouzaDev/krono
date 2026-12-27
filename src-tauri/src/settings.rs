@@ -35,6 +35,8 @@ pub struct AppSettings {
     pub corner_style: String,
     #[serde(default)]
     pub transparent_mode: bool,
+    #[serde(default)]
+    pub target_monitor: Option<String>,
     pub tools: Vec<ToolConfig>,
 }
 
@@ -49,6 +51,7 @@ impl Default for AppSettings {
             window_position: default_window_position(),
             corner_style: default_corner_style(),
             transparent_mode: false,
+            target_monitor: None,
             tools: default_tool_configs(),
         }
     }

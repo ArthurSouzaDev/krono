@@ -164,6 +164,21 @@ pub struct UsageTotals {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct MonitorInfo {
+    pub id: String,
+    pub index: usize,
+    pub name: String,
+    pub is_primary: bool,
+    pub width: u32,
+    pub height: u32,
+    pub scale_pct: u32,
+    pub x: i32,
+    pub y: i32,
+    pub position_label: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct UsageSnapshot {
     pub period: String,
     pub generated_at: String,

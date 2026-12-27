@@ -113,6 +113,19 @@ export interface ToolConfig {
   customPath: string | null;
 }
 
+export interface MonitorInfo {
+  id: string;
+  index: number;
+  name: string;
+  isPrimary: boolean;
+  width: number;
+  height: number;
+  scalePct: number;
+  x: number;
+  y: number;
+  positionLabel: string;
+}
+
 export interface AppSettings {
   accentColor: string;
   opacity: number;
@@ -122,6 +135,7 @@ export interface AppSettings {
   windowPosition: WindowPosition;
   cornerStyle: CornerStyle;
   transparentMode: boolean;
+  targetMonitor: string | null;
   tools: ToolConfig[];
 }
 
